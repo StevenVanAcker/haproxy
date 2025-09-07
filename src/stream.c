@@ -4107,6 +4107,26 @@ static int cli_io_handler_dump_sess(struct appctx *appctx)
 		if ((ctx->flags & CLI_SHOWSESS_F_DUMP_URI) && curr_strm->txn && curr_strm->txn->uri)
 			chunk_appendf(&trash, " uri=\"%s\"", HA_ANON_CLI(curr_strm->txn->uri));
 
+		chunk_appendf(&trash, " totals[rx=%llu,tx=%llu]",
+			     curr_strm->req.total,curr_strm->res.total);
+
+		conn = sc_conn(curr_strm->scb);
+		if (conn && conn->src) {
+            char addr[INET6_ADDRSTRLEN];
+            int port = 0;
+
+            if (conn->src->ss_family == AF_INET) {
+                    struct sockaddr_in *sin = (struct sockaddr_in *)conn->src;
+                    inet_ntop(AF_INET, &sin->sin_addr, addr, sizeof(addr));
+                    port = ntohs(sin->sin_port);
+            } else if (conn->src->ss_family == AF_INET6) {
+                    struct sockaddr_in6 *sin6 = (struct sockaddr_in6 *)conn->src;
+                    inet_ntop(AF_INET6, &sin6->sin6_addr, addr, sizeof(addr));
+                    port = ntohs(sin6->sin6_port);
+            }
+            chunk_appendf(&trash, " be_src=%s:%d", addr, port);
+		}
+
 		chunk_appendf(&trash, "\n");
 
 		if (applet_putchk(appctx, &trash) == -1) {
